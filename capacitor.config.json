@@ -1,0 +1,8 @@
+{
+  "appId": "com.wadhameeda.store",
+  "appName": "ود حميدة",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
