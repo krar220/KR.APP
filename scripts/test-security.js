@@ -1,0 +1,23 @@
+const {spawn}=require('child_process'),os=require('os'),path=require('path'),fs=require('fs'),assert=require('assert');
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'wh-')),B='http://127.0.0.1:3999';
+const s=spawn(process.execPath,[path.join(__dirname,'../server/server.js')],{env:{...process.env,DB_PATH:dir+'/t.db',PORT:'3999',ADMIN_PHONE:'0900000000',ADMIN_PASSWORD:'test-pass-123456',NODE_ENV:'test'}});
+const call=async(u,body,h={},method=body?'POST':'GET')=>{const r=await fetch(B+u,{method,headers:h,body:body&&JSON.stringify(body)});return{s:r.status,c:r.headers.get('set-cookie'),d:await r.json().catch(()=>null)}};
+s.stdout.once('data',async()=>{try{
+  assert.equal((await call('/api/admin/overview')).s,403);
+  assert.equal((await call('/api/auth/admin/login',{identifier:'0900000000',password:'wrong'})).s,401);
+  const a=await call('/api/auth/admin/login',{identifier:'0900000000',password:'test-pass-123456'});assert.equal(a.s,200);
+  const h={cookie:a.c.split(';')[0]},w={...h,'x-csrf-token':a.d.csrfToken};
+  const prod={name:'فحمات',category:'brakes',sku:'58101-TEST',priceSdg:1000,stock:2,compatibility:'Elantra'};
+  assert.equal((await call('/api/admin/products',prod,h)).s,403,'CSRF');
+  assert.equal((await call('/api/admin/products',prod,{...w,origin:'https://evil.example'})).s,403,'CORS');
+  assert.equal((await call('/api/admin/products',prod,w)).s,200);
+  const u=await call('/api/auth/register',{fullName:'عميل',phone:'0911111111',city:'الخرطوم',password:'12345678'});assert.equal(u.s,200);
+  assert.equal((await call('/api/admin/overview',null,{cookie:u.c.split(';')[0]})).s,403);
+  const id=(await call('/api/products')).d.products[0].id,order=q=>call('/api/orders',{customerName:'عميل',customerPhone:'0911111111',city:'الخرطوم',paymentMethod:'cod',items:[{productId:id,qty:q}]});
+  assert.equal((await order(5)).s,400);assert.equal((await order(1)).d.order.totalSdg,11000);
+  assert.equal((await call('/api/admin/overview',null,h)).s,200);
+  assert.equal((await fetch(B+'/..%2f.env')).status,404);
+  let last;for(let i=0;i<10;i++)last=await call('/api/auth/login',{identifier:'x',password:'y'});assert.equal(last.s,429);
+  console.log('نجحت كل الفحوص');
+}catch(e){console.error(e);process.exitCode=1}finally{s.kill()}});
+s.stderr.on('data',d=>{if(!String(d).includes('Experimental'))process.stderr.write(d)});

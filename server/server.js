@@ -1,0 +1,108 @@
+const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
+const {db,hash,init}=require('./db');
+const WWW=path.join(__dirname,'..','www'),PROD=process.env.NODE_ENV==='production';
+const all=(q,...a)=>db.prepare(q).all(...a),get=(q,...a)=>db.prepare(q).get(...a),run=(q,...a)=>db.prepare(q).run(...a);
+class E extends Error{constructor(s,m){super(m);this.status=s}}
+const str=(v,max=100,min=1)=>{if(typeof v!=='string'||v.trim().length<min||v.length>max)throw new E(400,'بيانات غير صالحة');return v.trim()};
+const int=(v,max=1e10)=>{const n=Number(v);if(!Number.isInteger(n)||n<0||n>max)throw new E(400,'رقم غير صالح');return n};
+const CATS={brakes:'الفرامل',engine:'المحرك',electrical:'الكهرباء',oils:'الزيوت'},STATUS=['new','processing','shipped','completed','cancelled'];
+const IMG={brakes:'brake_pads',engine:'oil_filter',electrical:'car_battery',oils:'engine_oil'};
+const settings=()=>Object.fromEntries(all('SELECT * FROM settings').map(r=>[r.key,r.value]));
+const products=()=>all('SELECT id,name,category,sku,priceSdg,stock,compatibility FROM products WHERE active=1 ORDER BY id DESC').map(p=>({...p,imageUrl:`/assets/${IMG[p.category]}.jpg`}));
+const orders=(w='',...a)=>all(`SELECT * FROM orders ${w} ORDER BY created_at DESC LIMIT 200`,...a).map(r=>({...JSON.parse(r.data),id:r.id,status:r.status}));
+const pub=u=>({id:u.id,fullName:u.fullName,phone:u.phone,city:u.city,carModel:u.carModel,role:u.role});
+const hits=new Map();
+function limit(key,max,ms=15*60e3){const n=Date.now(),a=(hits.get(key)||[]).filter(t=>n-t<ms);if(a.length>=max)throw new E(429,'محاولات كثيرة، حاول بعد قليل');a.push(n);hits.set(key,a)}
+const sha=t=>crypto.createHash('sha256').update(t).digest('hex');
+function cookie(res,v,age){res.setHeader('Set-Cookie',`sid=${v}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${age}${PROD?'; Secure':''}`)}
+function login(res,u){const t=crypto.randomBytes(32).toString('hex'),csrf=crypto.randomBytes(24).toString('hex');
+  run('INSERT INTO sessions VALUES(?,?,?,?)',sha(t),u.id,csrf,Date.now()+864e5);cookie(res,t,86400);return{user:pub(u),csrfToken:csrf}}
+const audit=(c,action,type,id)=>run('INSERT INTO audit(actor_label,action,entity_type,entity_id,ip_address) VALUES(?,?,?,?,?)',c.user?.phone||'-',action,type,String(id),c.ip);
+function product(b){if(!CATS[b.category])throw new E(400,'تصنيف غير صالح');
+  return[str(b.name,150),b.category,str(b.sku,60),int(b.priceSdg),int(b.stock,1e6),str(b.compatibility||'',300,0)]}
+function createOrder(c,b){
+  const s=settings(),pay=b.paymentMethod;if(!['cod','bankak'].includes(pay))throw new E(400,'طريقة دفع غير صالحة');
+  if(!Array.isArray(b.items)||!b.items.length||b.items.length>50)throw new E(400,'السلة غير صالحة');
+  const o={customerName:str(b.customerName),customerPhone:str(b.customerPhone,20,9),city:str(b.city,60),carModel:str(b.carModel||'',100,0),paymentMethod:pay};
+  if(pay==='bankak'){const r=b.receiptDataUrl;if(r&&!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(r))throw new E(400,'صورة الإشعار غير صالحة');
+    o.bankak={transactionRef:str(b.bankakRef||'',60,0),receiptUrl:r||''};if(!r&&!o.bankak.transactionRef)throw new E(400,'أرفق الإشعار أو رقم العملية')}
+  db.exec('BEGIN IMMEDIATE');
+  try{
+    o.items=b.items.map(i=>{const qty=int(i.qty,100),p=get('SELECT * FROM products WHERE id=? AND active=1',int(i.productId));
+      if(!qty||!p||!run('UPDATE products SET stock=stock-? WHERE id=? AND stock>=?',qty,p.id,qty).changes)throw new E(400,'الكمية غير متوفرة');
+      return{productId:p.id,name:p.name,qty,lineTotalSdg:p.priceSdg*qty}});
+    const sub=o.items.reduce((a,i)=>a+i.lineTotalSdg,0);o.totalSdg=sub+(sub>=+s.free_shipping_threshold?0:+s.shipping_fee);
+    const id='WH-'+crypto.randomBytes(4).toString('hex').toUpperCase();
+    run('INSERT INTO orders(id,userId,status,pay,data) VALUES(?,?,?,?,?)',id,c.user?.id??null,'new',pay,JSON.stringify(o));
+    db.exec('COMMIT');return{order:{...o,id,status:'new'}};
+  }catch(e){db.exec('ROLLBACK');throw e}
+}
+function api(c,m,p,q,b,res){
+  const k=`${m} ${p}`;
+  if(k==='GET /api/store/config'){const s=settings();return{storeName:s.store_name,phone:s.store_phone,usdRate:+s.usd_rate,shippingFee:+s.shipping_fee,freeShippingThreshold:+s.free_shipping_threshold,bankakAccountName:s.bankak_account_name,bankakAccountNumber:s.bankak_account_number}}
+  if(k==='GET /api/categories')return{categories:Object.entries(CATS).map(([slug,label])=>({slug,label}))};
+  if(k==='GET /api/products')return{products:products()};
+  if(k==='GET /api/auth/me')return c.user?{authenticated:true,user:pub(c.user),csrfToken:c.csrf}:{authenticated:false};
+  if(k==='POST /api/auth/login'||k==='POST /api/auth/admin/login'){
+    limit('l'+c.ip,10);const id=str(b.identifier),u=get('SELECT * FROM users WHERE phone=?',id),pw=str(b.password,100);
+    const good=u&&crypto.timingSafeEqual(Buffer.from(u.pass),Buffer.from(hash(pw,u.pass.split(':')[0])));
+    const ok=good&&(!p.includes('admin')||u.role==='admin');audit(c,ok?'login':'login_failed','user',id);
+    if(!ok)throw new E(401,'بيانات الدخول غير صحيحة');return login(res,u)}
+  if(k==='POST /api/auth/register'){limit('r'+c.ip,5);const phone=str(b.phone,20,9);
+    if(get('SELECT 1 FROM users WHERE phone=?',phone))throw new E(409,'الرقم مسجل مسبقاً');
+    run('INSERT INTO users(fullName,phone,city,carModel,pass) VALUES(?,?,?,?,?)',str(b.fullName),phone,str(b.city,60),str(b.carModel||'',100,0),hash(str(b.password,100,8)));
+    return login(res,get('SELECT * FROM users WHERE phone=?',phone))}
+  if(k==='POST /api/auth/logout'){run('DELETE FROM sessions WHERE token=?',c.token);cookie(res,'',0);return{ok:true}}
+  if(k==='POST /api/orders'){limit('o'+c.ip,20);return createOrder(c,b)}
+  if(k==='GET /api/orders/mine'){if(!c.user)throw new E(401,'سجل الدخول أولاً');return{orders:orders('WHERE userId=?',c.user.id)}}
+  if(!p.startsWith('/api/admin/'))throw new E(404,'غير موجود');
+  if(c.user?.role!=='admin')throw new E(403,'غير مصرح');
+  let x;
+  if(k==='GET /api/admin/overview'){const o=orders();return{kpis:{revenueSdg:o.filter(i=>i.status==='completed').reduce((a,i)=>a+i.totalSdg,0),totalOrders:o.length,newOrders:o.filter(i=>i.status==='new').length,bankakPending:o.filter(i=>i.paymentMethod==='bankak'&&!i.bankak.verification&&i.status!=='cancelled').length,lowStock:get('SELECT COUNT(*) n FROM products WHERE active=1 AND stock<5').n},recentOrders:o.slice(0,8)}}
+  if(k==='GET /api/admin/orders'){const s=q.get('status');return{orders:STATUS.includes(s)?orders('WHERE status=?',s):orders()}}
+  if(k==='GET /api/admin/products')return{products:products()};
+  if(k==='GET /api/admin/settings')return{settings:settings()};
+  if(k==='GET /api/admin/audit-logs')return{logs:all('SELECT * FROM audit ORDER BY id DESC LIMIT 80')};
+  if(k==='PUT /api/admin/settings'){for(const key of Object.keys(settings()))if(key in b){const v=['usd_rate','shipping_fee','free_shipping_threshold'].includes(key)?String(int(b[key])):str(b[key],150,0);run('UPDATE settings SET value=? WHERE key=?',v,key)}audit(c,'update','settings','-');return{ok:true}}
+  if(k==='POST /api/admin/products'){const r=run('INSERT INTO products(name,category,sku,priceSdg,stock,compatibility) VALUES(?,?,?,?,?,?)',...product(b));audit(c,'create','product',r.lastInsertRowid);return{ok:true}}
+  if((x=p.match(/^\/api\/admin\/products\/(\d+)$/))){
+    if(m==='PUT')run('UPDATE products SET name=?,category=?,sku=?,priceSdg=?,stock=?,compatibility=? WHERE id=?',...product(b),+x[1]);
+    else if(m==='DELETE')run('UPDATE products SET active=0 WHERE id=?',+x[1]);else throw new E(404,'غير موجود');
+    audit(c,m,'product',x[1]);return{ok:true}}
+  if(m==='PATCH'&&(x=p.match(/^\/api\/admin\/orders\/([\w-]+)\/(status|payment)$/))){
+    const r=get('SELECT * FROM orders WHERE id=?',x[1]);if(!r)throw new E(404,'الطلب غير موجود');const o=JSON.parse(r.data);
+    if(x[2]==='status'){if(!STATUS.includes(b.status))throw new E(400,'حالة غير صالحة');
+      if(r.status==='cancelled')throw new E(400,'الطلب ملغي');
+      if(b.status==='cancelled')for(const i of o.items)run('UPDATE products SET stock=stock+? WHERE id=?',i.qty,i.productId);
+      run('UPDATE orders SET status=? WHERE id=?',b.status,r.id)}
+    else{if(!o.bankak||!['verified','rejected'].includes(b.verificationStatus))throw new E(400,'طلب غير صالح');o.bankak.verification=b.verificationStatus;run('UPDATE orders SET data=? WHERE id=?',JSON.stringify(o),r.id)}
+    audit(c,x[2],'order',r.id);return{ok:true}}
+  throw new E(404,'غير موجود');
+}
+const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript','.json':'application/json','.jpg':'image/jpeg','.png':'image/png'};
+init();
+http.createServer(async(req,res)=>{
+  res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','no-referrer');
+  if(PROD)res.setHeader('Strict-Transport-Security','max-age=31536000');
+  try{
+    const url=new URL(req.url,'http://x'),p=url.pathname;
+    if(!p.startsWith('/api/')){
+      const f=path.join(WWW,path.normalize(p==='/'?'index.html':p));
+      if(!f.startsWith(WWW+path.sep)||!TYPES[path.extname(f)]||!fs.existsSync(f)){res.statusCode=404;return res.end('Not found')}
+      res.setHeader('Content-Type',TYPES[path.extname(f)]);return fs.createReadStream(f).pipe(res)}
+    // خلف وكيل الاستضافة: آخر عنوان في X-Forwarded-For هو الذي أضافه الوكيل
+    const ip=(process.env.TRUST_PROXY&&req.headers['x-forwarded-for']?.split(',').pop().trim())||req.socket.remoteAddress;
+    const token=sha(/(?:^|; )sid=([a-f0-9]+)/.exec(req.headers.cookie||'')?.[1]||'');
+    const s=get('SELECT * FROM sessions WHERE token=? AND expires>?',token,Date.now());
+    const c={ip,token,csrf:s?.csrf,user:s&&get('SELECT * FROM users WHERE id=?',s.userId)};
+    let body={};
+    if(req.method!=='GET'){
+      const o=req.headers.origin;if(o&&new URL(o).host!==req.headers.host)throw new E(403,'نطاق غير مسموح');
+      if(c.user&&!/\/login$|\/register$/.test(p)&&req.headers['x-csrf-token']!==c.csrf)throw new E(403,'رمز الحماية غير صالح');
+      const parts=[];let n=0;for await(const d of req){if((n+=d.length)>3e6)throw new E(413,'الملف كبير جداً');parts.push(d)}
+      if(n){try{body=JSON.parse(Buffer.concat(parts))}catch{throw new E(400,'طلب غير صالح')}if(!body||typeof body!=='object')throw new E(400,'طلب غير صالح')}
+    }
+    const out=api(c,req.method,p,url.searchParams,body,res);
+    res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store');res.end(JSON.stringify(out));
+  }catch(e){if(!e.status)console.error(e);res.statusCode=e.status||500;res.setHeader('Content-Type','application/json');res.end(JSON.stringify({error:e.status?e.message:'خطأ في الخادم'}))}
+}).listen(process.env.PORT||3000,()=>console.log('ready'));

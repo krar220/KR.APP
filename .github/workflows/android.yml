@@ -1,0 +1,28 @@
+name: android-release
+on: [workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      SERVER_URL: ${{ vars.SERVER_URL }}
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm install
+      - run: npm run test:security
+      - name: Set server URL
+        run: node -e "const f='capacitor.config.json',fs=require('fs'),c=require('./'+f),u=process.env.SERVER_URL;if(!/^https:\/\//.test(u))throw Error('SERVER_URL');c.server.url=u;fs.writeFileSync(f,JSON.stringify(c))"
+      - run: npx cap add android && npx cap sync android
+      - run: node scripts/android-release.js
+      - run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > android/app/release.p12
+      - run: cd android && chmod +x gradlew && ./gradlew assembleRelease bundleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: |
+            android/app/build/outputs/apk/release/*.apk
+            android/app/build/outputs/bundle/release/*.aab
