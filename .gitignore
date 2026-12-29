@@ -1,0 +1,6 @@
+.env
+data/
+node_modules/
+android/
+*.p12
+*.jks
