@@ -10,7 +10,6 @@
     body { font-family: "Tajawal", "Cairo", "Segoe UI", Tahoma, Arial, sans-serif; background: #f1f5f9; color: #0f172a; }
     .tabular-nums { font-variant-numeric: tabular-nums; }
     .hero-dark { background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #172554 100%); }
-    .bankak-card { background: linear-gradient(135deg, #065f46 0%, #047857 60%, #0f766e 100%); }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -20,33 +19,82 @@
   <!-- Product Modal -->
   <div id="prod-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
     <div id="pm-bg" class="absolute inset-0 bg-slate-900/60 backdrop-blur-xs"></div>
-    <div class="relative w-full max-w-lg rounded-3xl bg-white border border-slate-200 shadow-2xl overflow-hidden">
-      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+    <div class="relative w-full max-w-lg rounded-3xl bg-white border border-slate-200 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
         <h3 id="pm-title" class="text-sm font-extrabold">إضافة منتج</h3>
         <button id="pm-x" type="button" class="w-8 h-8 rounded-xl hover:bg-slate-100 cursor-pointer">✕</button>
       </div>
-      <form id="prod-form" class="p-5 space-y-3 text-xs">
+      <form id="prod-form" class="p-5 space-y-3 text-xs overflow-y-auto">
         <input type="hidden" id="pf-id" />
         <div class="space-y-1"><label class="font-bold">الاسم</label><input id="pf-name" required class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200" /></div>
         <div class="grid grid-cols-2 gap-3">
-          <div class="space-y-1"><label class="font-bold">القسم</label>
-            <select id="pf-cat" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
-              <option value="brakes">الفرامل</option>
-              <option value="engine">المحرك والفلاتر</option>
-              <option value="electrical">الكهرباء والإضاءة</option>
-              <option value="oils">الزيوت والصيانة</option>
+          <div class="space-y-1"><label class="font-bold">التصنيف</label>
+            <select id="pf-cat" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200"></select>
+          </div>
+          <div class="space-y-1"><label class="font-bold">نوع القطعة</label>
+            <select id="pf-type" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
+              <option value="original">أصلية (Original)</option>
+              <option value="aftermarket">بديلة / تجارية</option>
             </select>
           </div>
-          <div class="space-y-1"><label class="font-bold">رمز SKU</label><input id="pf-sku" required dir="ltr" class="w-full px-3 py-2 text-right rounded-xl bg-slate-50 border border-slate-200 font-mono" /></div>
         </div>
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-3 gap-3">
+          <div class="space-y-1"><label class="font-bold">رمز SKU</label><input id="pf-sku" required dir="ltr" class="w-full px-3 py-2 text-right rounded-xl bg-slate-50 border border-slate-200 font-mono" /></div>
           <div class="space-y-1"><label class="font-bold">السعر (ج.س)</label><input id="pf-price" required type="number" min="1" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 tabular-nums" /></div>
           <div class="space-y-1"><label class="font-bold">المخزون</label><input id="pf-stock" required type="number" min="0" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 tabular-nums" /></div>
         </div>
-        <div class="space-y-1"><label class="font-bold">التوافق</label><input id="pf-compat" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200" /></div>
+        <div class="space-y-1">
+          <label class="font-bold">السيارات المتوافقة (متعدد، افصل بفاصلة)</label>
+          <input id="pf-cars" placeholder="مثال: تويوتا، هيونداي، كيا، نيسان" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200" />
+        </div>
+        <div class="space-y-1">
+          <label class="font-bold">تفاصيل الموديلات وسنوات الصنع</label>
+          <input id="pf-compat" placeholder="مثال: كورولا 2015-2023، إلنترا 2016-2021" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200" />
+        </div>
+        <div class="space-y-2 rounded-2xl bg-slate-50 border border-slate-200 p-3">
+          <div class="flex items-center justify-between">
+            <label class="font-bold">صورة المنتج (رفع من الجهاز / الكاميرا)</label>
+            <button type="button" id="pf-img-clear" class="text-[11px] font-bold text-rose-600 cursor-pointer hidden">إزالة الصورة</button>
+          </div>
+          <div class="flex items-center gap-3">
+            <img id="pf-img-preview" src="/assets/oil_filter.jpg" alt="معاينة" class="w-16 h-16 rounded-xl object-cover border border-slate-200 bg-white shrink-0" />
+            <input id="pf-img-file" type="file" accept="image/jpeg,image/png,image/webp" class="flex-1 text-[11px]" />
+          </div>
+          <div id="pf-img-note" class="text-[11px] text-slate-500">يتم ضغط الصورة تلقائياً لتسريع الرفع من التلفون (JPEG/PNG/WebP).</div>
+        </div>
         <div class="flex gap-2 pt-2">
           <button type="submit" class="flex-1 py-2.5 rounded-xl bg-blue-600 text-white font-bold cursor-pointer">حفظ</button>
           <button type="button" id="pm-cancel" class="px-4 py-2.5 rounded-xl border border-slate-200 font-bold cursor-pointer">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Category Modal -->
+  <div id="cat-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div id="cm-bg" class="absolute inset-0 bg-slate-900/60 backdrop-blur-xs"></div>
+    <div class="relative w-full max-w-md rounded-3xl bg-white border border-slate-200 shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="cm-title" class="text-sm font-extrabold">إضافة تصنيف</h3>
+        <button id="cm-x" type="button" class="w-8 h-8 rounded-xl hover:bg-slate-100 cursor-pointer">✕</button>
+      </div>
+      <form id="cat-form" class="p-5 space-y-3 text-xs">
+        <input type="hidden" id="cf-mode" value="add" />
+        <div class="space-y-1"><label class="font-bold">معرف التصنيف (إنجليزي بدون مسافات)</label><input id="cf-slug" required dir="ltr" placeholder="suspension" class="w-full px-3 py-2 text-right rounded-xl bg-slate-50 border border-slate-200 font-mono" /></div>
+        <div class="space-y-1"><label class="font-bold">اسم التصنيف بالعربي</label><input id="cf-label" required placeholder="العفشة والمساعدات" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200" /></div>
+        <div class="space-y-1"><label class="font-bold">صورة افتراضية للتصنيف</label>
+          <select id="cf-img" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
+            <option value="/assets/brake_pads.jpg">فرامل</option>
+            <option value="/assets/oil_filter.jpg">محرك وفلاتر</option>
+            <option value="/assets/car_battery.jpg">كهرباء وبطاريات</option>
+            <option value="/assets/engine_oil.jpg">زيوت وصيانة</option>
+            <option value="/assets/spark_plugs.jpg">بواجي</option>
+            <option value="/assets/headlight_led.jpg">إضاءة</option>
+          </select>
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-blue-600 text-white font-bold cursor-pointer">حفظ التصنيف</button>
+          <button type="button" id="cm-cancel" class="px-4 py-2.5 rounded-xl border border-slate-200 font-bold cursor-pointer">إلغاء</button>
         </div>
       </form>
     </div>
@@ -75,7 +123,7 @@
       return String(v ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
     }
     const STATUS_AR = { new: 'جديد', processing: 'قيد التجهيز', shipped: 'تم الشحن', completed: 'مكتمل', cancelled: 'ملغي' };
-    const CAT_AR = { brakes: 'الفرامل', engine: 'المحرك والفلاتر', electrical: 'الكهرباء والإضاءة', oils: 'الزيوت والصيانة' };
+    const TYPE_AR = { original: 'أصلية', aftermarket: 'بديلة' };
 
     const state = {
       user: null,
@@ -84,17 +132,26 @@
       overview: null,
       orders: [],
       products: [],
+      categories: [],
       settings: {},
       logs: [],
       orderFilter: 'all',
-      authError: ''
+      authMode: 'login', // login | recover
+      authError: '',
+      authSuccess: '',
+      pendingImageDataUrl: undefined,
+      clearProductImage: false
     };
+
+    function catLabel(slug) {
+      return state.categories.find(c => c.slug === slug)?.label || slug;
+    }
 
     function toast(msg) {
       const el = document.getElementById('toast');
       document.getElementById('toast-msg').textContent = msg;
       el.classList.remove('opacity-0'); el.classList.add('opacity-100');
-      setTimeout(() => { el.classList.add('opacity-0'); el.classList.remove('opacity-100'); }, 2400);
+      setTimeout(() => { el.classList.add('opacity-0'); el.classList.remove('opacity-100'); }, 2600);
     }
 
     async function api(url, opts = {}) {
@@ -136,8 +193,12 @@
         const d = await api(`/api/admin/orders?status=${encodeURIComponent(state.orderFilter)}`);
         state.orders = d.orders || [];
       } else if (state.tab === 'products') {
-        const d = await api('/api/admin/products');
-        state.products = d.products || [];
+        const [pd, cd] = await Promise.all([api('/api/admin/products'), api('/api/admin/categories')]);
+        state.products = pd.products || [];
+        state.categories = cd.categories || [];
+      } else if (state.tab === 'categories') {
+        const cd = await api('/api/admin/categories');
+        state.categories = cd.categories || [];
       } else if (state.tab === 'settings') {
         const d = await api('/api/admin/settings');
         state.settings = d.settings || {};
@@ -150,6 +211,7 @@
     function fmtSdg(n) { return `${Number(n || 0).toLocaleString('en-US')} ج.س`; }
 
     function renderLogin() {
+      const isRecover = state.authMode === 'recover';
       return `
         <div class="flex-1 flex items-center justify-center p-4">
           <div class="w-full max-w-md rounded-3xl bg-white border border-slate-200 shadow-2xl overflow-hidden">
@@ -157,22 +219,36 @@
               <div class="w-12 h-12 rounded-2xl bg-blue-500/25 border border-white/20 mx-auto flex items-center justify-center mb-2">
                 <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
               </div>
-              <h1 class="text-lg font-extrabold">بوابة إدارة ود حميدة</h1>
-              <p class="text-xs text-slate-300">تسجيل دخول محمي للمشرفين المصرح لهم فقط</p>
+              <h1 class="text-lg font-extrabold">${isRecover ? 'استعادة الوصول للإدارة' : 'بوابة إدارة ود حميدة'}</h1>
+              <p class="text-xs text-slate-300">${isRecover ? 'استخدم رمز استعادة الوصول لتعيين كلمة مرور جديدة' : 'تسجيل دخول محمي للمشرفين المصرح لهم فقط'}</p>
             </div>
-            <form id="admin-login-form" class="p-6 space-y-4 text-xs">
-              ${state.authError ? `<div class="rounded-xl bg-rose-50 border border-rose-200 text-rose-700 p-3 font-bold">${esc(state.authError)}</div>` : ''}
-              <div class="space-y-1">
-                <label class="font-bold text-slate-700">البريد الإلكتروني أو رقم الهاتف</label>
-                <input id="al-id" required type="text" dir="ltr" autocomplete="username" class="w-full px-3.5 py-2.5 text-right rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30 font-mono" />
-              </div>
-              <div class="space-y-1">
-                <label class="font-bold text-slate-700">كلمة المرور</label>
-                <input id="al-pass" required type="password" autocomplete="current-password" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30" />
-              </div>
-              <button type="submit" class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold cursor-pointer">تسجيل الدخول الآمن</button>
-              <p class="text-[11px] text-slate-400 text-center">يتم تسجيل كل محاولة دخول وحماية الحساب من التخمين (Brute Force).</p>
-            </form>
+            ${isRecover ? `
+              <form id="admin-recover-form" class="p-6 space-y-4 text-xs">
+                ${state.authError ? `<div class="rounded-xl bg-rose-50 border border-rose-200 text-rose-700 p-3 font-bold">${esc(state.authError)}</div>` : ''}
+                ${state.authSuccess ? `<div class="rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 p-3 font-bold">${esc(state.authSuccess)}</div>` : ''}
+                <div class="space-y-1"><label class="font-bold text-slate-700">رقم هاتف المدير</label><input id="ar-phone" required type="text" dir="ltr" class="w-full px-3.5 py-2.5 text-right rounded-xl bg-slate-50 border border-slate-200 font-mono" /></div>
+                <div class="space-y-1"><label class="font-bold text-slate-700">رمز استعادة الوصول (ADMIN_RECOVERY_KEY)</label><input id="ar-key" required type="password" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-mono" /></div>
+                <div class="space-y-1"><label class="font-bold text-slate-700">كلمة المرور الجديدة (10 خانات على الأقل)</label><input id="ar-pass" required minlength="10" type="password" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200" /></div>
+                <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold cursor-pointer">تعيين كلمة المرور الجديدة</button>
+                <button type="button" id="to-login" class="w-full py-2 text-blue-600 font-bold cursor-pointer">العودة لتسجيل الدخول</button>
+              </form>
+            ` : `
+              <form id="admin-login-form" class="p-6 space-y-4 text-xs">
+                ${state.authError ? `<div class="rounded-xl bg-rose-50 border border-rose-200 text-rose-700 p-3 font-bold">${esc(state.authError)}</div>` : ''}
+                ${state.authSuccess ? `<div class="rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 p-3 font-bold">${esc(state.authSuccess)}</div>` : ''}
+                <div class="space-y-1">
+                  <label class="font-bold text-slate-700">رقم هاتف المدير</label>
+                  <input id="al-id" required type="text" dir="ltr" autocomplete="username" class="w-full px-3.5 py-2.5 text-right rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30 font-mono" />
+                </div>
+                <div class="space-y-1">
+                  <label class="font-bold text-slate-700">كلمة المرور</label>
+                  <input id="al-pass" required type="password" autocomplete="current-password" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30" />
+                </div>
+                <button type="submit" class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold cursor-pointer">تسجيل الدخول الآمن</button>
+                <button type="button" id="to-recover" class="w-full py-2 text-blue-600 font-bold cursor-pointer">نسيت كلمة المرور؟ استعادة الوصول</button>
+                <p class="text-[11px] text-slate-400 text-center">يتم تسجيل كل محاولة دخول وحماية الحساب من التخمين (Brute Force).</p>
+              </form>
+            `}
           </div>
         </div>
       `;
@@ -182,9 +258,10 @@
       const tabs = [
         ['overview', 'نظرة عامة'],
         ['orders', 'الطلبات وبنكك'],
-        ['products', 'المنتجات والمخزون'],
+        ['products', 'إدارة المنتجات'],
+        ['categories', 'التصنيفات'],
         ['audit', 'سجل التدقيق'],
-        ['settings', 'الإعدادات']
+        ['settings', 'الإعدادات والأمان']
       ];
 
       let content = '';
@@ -193,7 +270,7 @@
         content = `
           <div class="space-y-5">
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-              <div class="rounded-2xl bg-white border border-slate-200 p-4"><div class="text-xs text-slate-500">إجمالي المبيعات</div><div class="text-xl font-extrabold mt-1 tabular-nums">${esc(fmtSdg(k.revenueSdg))}</div></div>
+              <div class="rounded-2xl bg-white border border-slate-200 p-4"><div class="text-xs text-slate-500">إجمالي المبيعات (ج.س)</div><div class="text-xl font-extrabold mt-1 tabular-nums">${esc(fmtSdg(k.revenueSdg))}</div></div>
               <div class="rounded-2xl bg-white border border-slate-200 p-4"><div class="text-xs text-slate-500">الطلبات الجديدة</div><div class="text-xl font-extrabold text-blue-600 mt-1 tabular-nums">${k.newOrders} / ${k.totalOrders}</div></div>
               <div class="rounded-2xl bg-white border border-slate-200 p-4"><div class="text-xs text-slate-500">إشعارات بنكك معلقة</div><div class="text-xl font-extrabold text-emerald-700 mt-1 tabular-nums">${k.bankakPending}</div></div>
               <div class="rounded-2xl bg-white border border-slate-200 p-4"><div class="text-xs text-slate-500">تنبيهات المخزون</div><div class="text-xl font-extrabold text-amber-600 mt-1 tabular-nums">${k.lowStock}</div></div>
@@ -229,7 +306,7 @@
                     <tr>
                       <td class="p-3 font-mono font-bold">${esc(o.id)}</td>
                       <td class="p-3"><div class="font-bold">${esc(o.customerName)}</div><div class="text-[11px] text-slate-500">${esc(o.city)} • ${esc(o.customerPhone)}</div></td>
-                      <td class="p-3">${o.paymentMethod === 'bankak' ? `<div class="font-bold text-emerald-700">بنكك • ${esc(o.bankak?.verificationStatus || '')}</div><div class="text-[11px] font-mono">${esc(o.bankak?.transactionRef || '')}</div>` : 'عند الاستلام'}</td>
+                      <td class="p-3">${o.paymentMethod === 'bankak' ? `<div class="font-bold text-emerald-700">بنكك • ${esc(o.bankak?.verification || '')}</div><div class="text-[11px] font-mono">${esc(o.bankak?.transactionRef || '')}</div>` : 'عند الاستلام'}</td>
                       <td class="p-3 font-extrabold tabular-nums">${esc(fmtSdg(o.totalSdg))}</td>
                       <td class="p-3">
                         <select data-ost="${esc(o.id)}" class="px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold">
@@ -247,18 +324,23 @@
       } else if (state.tab === 'products') {
         content = `
           <div class="space-y-4">
-            <div class="flex justify-end"><button type="button" id="add-prod-btn" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold cursor-pointer">+ إضافة منتج</button></div>
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-xs font-bold text-slate-500">عدد المنتجات النشطة: ${state.products.length}</div>
+              <button type="button" id="add-prod-btn" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold cursor-pointer">+ إضافة منتج</button>
+            </div>
             <div class="rounded-2xl bg-white border border-slate-200 overflow-x-auto">
-              <table class="w-full text-right text-xs min-w-[660px]">
-                <thead class="bg-slate-50 text-slate-500"><tr><th class="p-3">المنتج</th><th class="p-3">القسم</th><th class="p-3">السعر</th><th class="p-3">المخزون</th><th class="p-3">إجراء</th></tr></thead>
+              <table class="w-full text-right text-xs min-w-[760px]">
+                <thead class="bg-slate-50 text-slate-500"><tr><th class="p-3">المنتج</th><th class="p-3">التصنيف</th><th class="p-3">النوع</th><th class="p-3">السيارات</th><th class="p-3">السعر (ج.س)</th><th class="p-3">المخزون</th><th class="p-3">إجراء</th></tr></thead>
                 <tbody class="divide-y divide-slate-100">
-                  ${state.products.map(p => `
+                  ${state.products.length === 0 ? `<tr><td colspan="7" class="p-8 text-center text-slate-400">لا توجد منتجات بعد</td></tr>` : state.products.map(p => `
                     <tr>
                       <td class="p-3 flex items-center gap-2.5"><img src="${esc(p.imageUrl)}" class="w-10 h-10 rounded-lg object-cover bg-slate-100" /><div><div class="font-bold">${esc(p.name)}</div><div class="text-[11px] font-mono text-slate-400">${esc(p.sku)}</div></div></td>
-                      <td class="p-3">${esc(CAT_AR[p.category] || p.category)}</td>
+                      <td class="p-3">${esc(catLabel(p.category))}</td>
+                      <td class="p-3"><span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${p.partType === 'aftermarket' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}">${esc(TYPE_AR[p.partType] || 'أصلية')}</span></td>
+                      <td class="p-3 text-slate-600 max-w-[160px] truncate">${esc(p.carBrands || p.compatibility || '-')}</td>
                       <td class="p-3 font-extrabold tabular-nums">${esc(fmtSdg(p.priceSdg))}</td>
                       <td class="p-3 font-bold tabular-nums ${p.stock <= 5 ? 'text-amber-600' : 'text-emerald-700'}">${p.stock}</td>
-                      <td class="p-3 space-x-1 space-x-reverse">
+                      <td class="p-3 space-x-1 space-x-reverse whitespace-nowrap">
                         <button type="button" data-pe="${p.id}" class="px-2.5 py-1 rounded-lg border border-slate-200 font-bold cursor-pointer">تعديل</button>
                         <button type="button" data-pd="${p.id}" class="px-2.5 py-1 rounded-lg border border-rose-200 text-rose-600 font-bold cursor-pointer">حذف</button>
                       </td>
@@ -266,6 +348,30 @@
                   `).join('')}
                 </tbody>
               </table>
+            </div>
+          </div>
+        `;
+      } else if (state.tab === 'categories') {
+        content = `
+          <div class="space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-xs font-bold text-slate-500">قسم مستقل لإدارة وتصنيف المنتجات</div>
+              <button type="button" id="add-cat-btn" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold cursor-pointer">+ إضافة تصنيف</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              ${state.categories.map(c => `
+                <div class="rounded-2xl bg-white border border-slate-200 p-4 flex items-center gap-3 ${c.active ? '' : 'opacity-50'}">
+                  <img src="${esc(c.imageUrl)}" class="w-12 h-12 rounded-xl object-cover bg-slate-100 shrink-0" />
+                  <div class="flex-1 min-w-0">
+                    <div class="font-extrabold text-sm truncate">${esc(c.label)}</div>
+                    <div class="text-[11px] font-mono text-slate-400">${esc(c.slug)} • ${c.active ? 'نشط' : 'مخفي'}</div>
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <button type="button" data-ce="${esc(c.slug)}" class="px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] font-bold cursor-pointer">تعديل</button>
+                    ${c.active ? `<button type="button" data-cd="${esc(c.slug)}" class="px-2.5 py-1 rounded-lg border border-rose-200 text-rose-600 text-[11px] font-bold cursor-pointer">إخفاء</button>` : ''}
+                  </div>
+                </div>
+              `).join('')}
             </div>
           </div>
         `;
@@ -291,26 +397,40 @@
       } else if (state.tab === 'settings') {
         const s = state.settings;
         content = `
-          <form id="settings-form" class="max-w-2xl rounded-2xl bg-white border border-slate-200 p-5 space-y-4 text-xs">
-            <h2 class="text-sm font-extrabold text-emerald-800">إعدادات المتجر وحساب بنك الخرطوم (بنكك)</h2>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div><label class="font-bold block mb-1">اسم الحساب في بنكك</label><input id="s-bname" value="${esc(s.bankak_account_name)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200" /></div>
-              <div><label class="font-bold block mb-1">رقم حساب بنكك</label><input id="s-bnum" dir="ltr" value="${esc(s.bankak_account_number)}" class="w-full px-3 py-2 text-right rounded-xl bg-slate-50 border border-slate-200 font-mono" /></div>
-              <div><label class="font-bold block mb-1">اسم المتجر</label><input id="s-name" value="${esc(s.store_name)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200" /></div>
-              <div><label class="font-bold block mb-1">الهاتف</label><input id="s-phone" dir="ltr" value="${esc(s.store_phone)}" class="w-full px-3 py-2 text-right rounded-xl bg-slate-50 border border-slate-200 font-mono" /></div>
-              <div><label class="font-bold block mb-1">سعر الدولار (ج.س)</label><input id="s-rate" type="number" value="${esc(s.usd_rate)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200" /></div>
-              <div><label class="font-bold block mb-1">رسوم التوصيل</label><input id="s-ship" type="number" value="${esc(s.shipping_fee)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200" /></div>
-              <div><label class="font-bold block mb-1">حد التوصيل المجاني</label><input id="s-free" type="number" value="${esc(s.free_shipping_threshold)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200" /></div>
-            </div>
-            <button type="submit" class="px-6 py-2.5 rounded-xl bg-blue-600 text-white font-bold cursor-pointer">حفظ الإعدادات</button>
-          </form>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <form id="settings-form" class="rounded-2xl bg-white border border-slate-200 p-5 space-y-4 text-xs">
+              <h2 class="text-sm font-extrabold text-emerald-800">إعدادات المتجر والعملة (الجنيه السوداني)</h2>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div><label class="font-bold block mb-1">اسم الحساب في بنكك</label><input id="s-bname" value="${esc(s.bankak_account_name)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200" /></div>
+                <div><label class="font-bold block mb-1">رقم حساب بنكك</label><input id="s-bnum" dir="ltr" value="${esc(s.bankak_account_number)}" class="w-full px-3 py-2 text-right rounded-xl bg-slate-50 border border-slate-200 font-mono" /></div>
+                <div><label class="font-bold block mb-1">اسم المتجر</label><input id="s-name" value="${esc(s.store_name)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200" /></div>
+                <div><label class="font-bold block mb-1">الهاتف</label><input id="s-phone" dir="ltr" value="${esc(s.store_phone)}" class="w-full px-3 py-2 text-right rounded-xl bg-slate-50 border border-slate-200 font-mono" /></div>
+                <div><label class="font-bold block mb-1">العملة الأساسية</label><input value="الجنيه السوداني (SDG / ج.س)" disabled class="w-full px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 font-bold text-slate-600" /></div>
+                <div><label class="font-bold block mb-1">سعر صرف مرجعي للدولار (ج.س)</label><input id="s-rate" type="number" value="${esc(s.usd_rate)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200" /></div>
+                <div><label class="font-bold block mb-1">رسوم التوصيل (ج.س)</label><input id="s-ship" type="number" value="${esc(s.shipping_fee)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200" /></div>
+                <div><label class="font-bold block mb-1">حد التوصيل المجاني (ج.س)</label><input id="s-free" type="number" value="${esc(s.free_shipping_threshold)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200" /></div>
+              </div>
+              <button type="submit" class="px-6 py-2.5 rounded-xl bg-blue-600 text-white font-bold cursor-pointer">حفظ الإعدادات</button>
+            </form>
+
+            <form id="security-form" class="rounded-2xl bg-white border border-slate-200 p-5 space-y-4 text-xs">
+              <div class="flex items-center justify-between">
+                <h2 class="text-sm font-extrabold text-slate-900">أمان الإدارة واستعادة الوصول</h2>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${s.hasRecoveryKey ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">${s.hasRecoveryKey ? 'الاستعادة مفعّلة' : 'غير مفعّلة'}</span>
+              </div>
+              <div class="space-y-1"><label class="font-bold">كلمة المرور الحالية</label><input id="sec-cur" type="password" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200" /></div>
+              <div class="space-y-1"><label class="font-bold">كلمة مرور جديدة (10 خانات على الأقل)</label><input id="sec-new" type="password" minlength="10" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200" /></div>
+              <div class="space-y-1"><label class="font-bold">رمز استعادة الوصول السري (10 خانات على الأقل)</label><input id="sec-rec" type="password" minlength="10" placeholder="احتفظ به في مكان آمن" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200" /></div>
+              <button type="submit" class="px-6 py-2.5 rounded-xl bg-slate-900 text-white font-bold cursor-pointer">تحديث بيانات الأمان</button>
+            </form>
+          </div>
         `;
       }
 
       return `
         <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
           <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-            <div><div class="text-base font-extrabold">لوحة تحكم ود حميدة</div><div class="text-[11px] text-slate-500">${esc(state.user.fullName)} • صلاحية مدير</div></div>
+            <div><div class="text-base font-extrabold">لوحة تحكم ود حميدة</div><div class="text-[11px] text-slate-500">${esc(state.user.fullName)} • صلاحية مدير • الجنيه السوداني (ج.س)</div></div>
             <div class="flex items-center gap-2">
               <a href="/" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold">عرض المتجر</a>
               <button id="admin-logout" type="button" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer">خروج</button>
@@ -334,10 +454,34 @@
     }
 
     function bind() {
+      const tr = document.getElementById('to-recover');
+      if (tr) tr.addEventListener('click', () => { state.authMode = 'recover'; state.authError = ''; state.authSuccess = ''; render(); });
+      const tl = document.getElementById('to-login');
+      if (tl) tl.addEventListener('click', () => { state.authMode = 'login'; state.authError = ''; state.authSuccess = ''; render(); });
+
+      const rf = document.getElementById('admin-recover-form');
+      if (rf) rf.addEventListener('submit', async e => {
+        e.preventDefault();
+        state.authError = ''; state.authSuccess = '';
+        try {
+          const d = await api('/api/auth/admin/recover', {
+            method: 'POST',
+            body: {
+              phone: document.getElementById('ar-phone').value.trim(),
+              recoveryKey: document.getElementById('ar-key').value.trim(),
+              newPassword: document.getElementById('ar-pass').value
+            }
+          });
+          state.authMode = 'login';
+          state.authSuccess = d.message || 'تم تحديث كلمة المرور بنجاح';
+          render();
+        } catch (err) { state.authError = err.message; render(); }
+      });
+
       const lf = document.getElementById('admin-login-form');
       if (lf) lf.addEventListener('submit', async e => {
         e.preventDefault();
-        state.authError = '';
+        state.authError = ''; state.authSuccess = '';
         try {
           const data = await api('/api/auth/admin/login', {
             method: 'POST',
@@ -417,6 +561,13 @@
         try { await api(`/api/admin/products/${btn.dataset.pd}`, { method: 'DELETE' }); toast('تم حذف المنتج'); await loadTabData(); render(); } catch (err) { toast(err.message); }
       }));
 
+      const ac = document.getElementById('add-cat-btn');
+      if (ac) ac.addEventListener('click', () => openCatModal(null));
+      document.querySelectorAll('[data-ce]').forEach(btn => btn.addEventListener('click', () => openCatModal(btn.dataset.ce)));
+      document.querySelectorAll('[data-cd]').forEach(btn => btn.addEventListener('click', async () => {
+        try { await api(`/api/admin/categories/${encodeURIComponent(btn.dataset.cd)}`, { method: 'DELETE' }); toast('تم إخفاء التصنيف'); await loadTabData(); render(); } catch (err) { toast(err.message); }
+      }));
+
       const sf = document.getElementById('settings-form');
       if (sf) sf.addEventListener('submit', async e => {
         e.preventDefault();
@@ -428,6 +579,7 @@
               bankak_account_number: document.getElementById('s-bnum').value.trim(),
               store_name: document.getElementById('s-name').value.trim(),
               store_phone: document.getElementById('s-phone').value.trim(),
+              currency: 'SDG',
               usd_rate: document.getElementById('s-rate').value,
               shipping_fee: document.getElementById('s-ship').value,
               free_shipping_threshold: document.getElementById('s-free').value
@@ -436,20 +588,101 @@
           toast('تم حفظ الإعدادات وتسجيلها في سجل التدقيق');
         } catch (err) { toast(err.message); }
       });
+
+      const secf = document.getElementById('security-form');
+      if (secf) secf.addEventListener('submit', async e => {
+        e.preventDefault();
+        const cur = document.getElementById('sec-cur').value;
+        const np = document.getElementById('sec-new').value;
+        const rk = document.getElementById('sec-rec').value.trim();
+        if (!np && !rk) { toast('أدخل كلمة مرور جديدة أو رمز استعادة'); return; }
+        try {
+          await api('/api/admin/security', {
+            method: 'POST',
+            body: { currentPassword: cur, newPassword: np || undefined, recoveryKey: rk || undefined }
+          });
+          toast('تم تحديث بيانات الأمان بنجاح');
+          await loadTabData(); render();
+        } catch (err) { toast(err.message); }
+      });
     }
 
     function openProdModal(id) {
       const p = id ? state.products.find(x => x.id === id) : null;
+      const activeCats = state.categories.filter(c => c.active);
+      const sel = document.getElementById('pf-cat');
+      sel.innerHTML = activeCats.map(c => `<option value="${esc(c.slug)}">${esc(c.label)}</option>`).join('');
+      state.pendingImageDataUrl = undefined;
+      state.clearProductImage = false;
       document.getElementById('pm-title').textContent = p ? 'تعديل منتج' : 'إضافة منتج جديد';
       document.getElementById('pf-id').value = p ? p.id : '';
       document.getElementById('pf-name').value = p ? p.name : '';
-      document.getElementById('pf-cat').value = p ? p.category : 'brakes';
+      document.getElementById('pf-cat').value = p ? p.category : (activeCats[0]?.slug || 'brakes');
+      document.getElementById('pf-type').value = p ? (p.partType || 'original') : 'original';
       document.getElementById('pf-sku').value = p ? p.sku : '';
       document.getElementById('pf-price').value = p ? p.priceSdg : 50000;
       document.getElementById('pf-stock').value = p ? p.stock : 10;
-      document.getElementById('pf-compat').value = p ? p.compatibility : '';
+      document.getElementById('pf-cars').value = p ? (p.carBrands || '') : '';
+      document.getElementById('pf-compat').value = p ? (p.compatibility || '') : '';
+      document.getElementById('pf-img-file').value = '';
+      document.getElementById('pf-img-preview').src = p ? p.imageUrl : '/assets/oil_filter.jpg';
+      document.getElementById('pf-img-clear').classList.toggle('hidden', !(p && p.imageUrl && p.imageUrl.startsWith('data:')));
       document.getElementById('prod-modal').classList.remove('hidden');
     }
+
+    function openCatModal(slug) {
+      const c = slug ? state.categories.find(x => x.slug === slug) : null;
+      document.getElementById('cm-title').textContent = c ? 'تعديل التصنيف' : 'إضافة تصنيف جديد';
+      document.getElementById('cf-mode').value = c ? 'edit' : 'add';
+      document.getElementById('cf-slug').value = c ? c.slug : '';
+      document.getElementById('cf-slug').disabled = !!c;
+      document.getElementById('cf-label').value = c ? c.label : '';
+      document.getElementById('cf-img').value = c ? c.imageUrl : '/assets/oil_filter.jpg';
+      document.getElementById('cat-modal').classList.remove('hidden');
+    }
+
+    function compressImage(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('تعذر قراءة الصورة'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('ملف الصورة غير صالح'));
+          img.onload = () => {
+            const max = 800;
+            const scale = Math.min(1, max / Math.max(img.width, img.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', 0.82));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    document.getElementById('pf-img-file').addEventListener('change', async e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const dataUrl = await compressImage(file);
+        state.pendingImageDataUrl = dataUrl;
+        state.clearProductImage = false;
+        document.getElementById('pf-img-preview').src = dataUrl;
+        document.getElementById('pf-img-clear').classList.remove('hidden');
+        document.getElementById('pf-img-note').textContent = 'تم تجهيز الصورة للرفع ✅';
+      } catch (err) { toast(err.message); }
+    });
+
+    document.getElementById('pf-img-clear').addEventListener('click', () => {
+      state.pendingImageDataUrl = '';
+      state.clearProductImage = true;
+      document.getElementById('pf-img-file').value = '';
+      document.getElementById('pf-img-preview').src = '/assets/oil_filter.jpg';
+      document.getElementById('pf-img-clear').classList.add('hidden');
+    });
 
     document.getElementById('prod-form').addEventListener('submit', async e => {
       e.preventDefault();
@@ -457,11 +690,15 @@
       const body = {
         name: document.getElementById('pf-name').value.trim(),
         category: document.getElementById('pf-cat').value,
+        partType: document.getElementById('pf-type').value,
         sku: document.getElementById('pf-sku').value.trim(),
         priceSdg: Number(document.getElementById('pf-price').value),
         stock: Number(document.getElementById('pf-stock').value),
-        compatibility: document.getElementById('pf-compat').value.trim()
+        carBrands: document.getElementById('pf-cars').value.trim(),
+        compatibility: document.getElementById('pf-compat').value.trim(),
+        clearImage: state.clearProductImage
       };
+      if (state.pendingImageDataUrl !== undefined) body.imageDataUrl = state.pendingImageDataUrl;
       try {
         if (id) await api(`/api/admin/products/${id}`, { method: 'PUT', body });
         else await api('/api/admin/products', { method: 'POST', body });
@@ -471,9 +708,31 @@
       } catch (err) { toast(err.message); }
     });
 
+    document.getElementById('cat-form').addEventListener('submit', async e => {
+      e.preventDefault();
+      const mode = document.getElementById('cf-mode').value;
+      const slug = document.getElementById('cf-slug').value.trim().toLowerCase();
+      const body = {
+        slug,
+        label: document.getElementById('cf-label').value.trim(),
+        imageUrl: document.getElementById('cf-img').value,
+        active: true
+      };
+      try {
+        if (mode === 'edit') await api(`/api/admin/categories/${encodeURIComponent(slug)}`, { method: 'PUT', body });
+        else await api('/api/admin/categories', { method: 'POST', body });
+        document.getElementById('cat-modal').classList.add('hidden');
+        toast('تم حفظ التصنيف');
+        await loadTabData(); render();
+      } catch (err) { toast(err.message); }
+    });
+
     document.getElementById('pm-x').addEventListener('click', () => document.getElementById('prod-modal').classList.add('hidden'));
     document.getElementById('pm-cancel').addEventListener('click', () => document.getElementById('prod-modal').classList.add('hidden'));
     document.getElementById('pm-bg').addEventListener('click', () => document.getElementById('prod-modal').classList.add('hidden'));
+    document.getElementById('cm-x').addEventListener('click', () => document.getElementById('cat-modal').classList.add('hidden'));
+    document.getElementById('cm-cancel').addEventListener('click', () => document.getElementById('cat-modal').classList.add('hidden'));
+    document.getElementById('cm-bg').addEventListener('click', () => document.getElementById('cat-modal').classList.add('hidden'));
     document.getElementById('om-x').addEventListener('click', () => document.getElementById('order-modal').classList.add('hidden'));
     document.getElementById('om-bg').addEventListener('click', () => document.getElementById('order-modal').classList.add('hidden'));
 

@@ -176,6 +176,7 @@
       view: 'home', // home | search | vehicle | favorites | more
       authTab: 'login',
       selectedCategory: 'all',
+      selectedPartType: 'all',
       searchQuery: '',
       currency: 'SDG',
       drawerView: 'cart',
@@ -314,7 +315,7 @@
         state.storeConfig = cfg;
         state.categories = (cats.categories || []).map(c => ({
           ...c,
-          thumb: CATEGORY_THUMBS[c.slug] || '/assets/oil_filter.jpg'
+          thumb: c.imageUrl || CATEGORY_THUMBS[c.slug] || '/assets/oil_filter.jpg'
         }));
         state.products = prods.products || [];
         state.user = me.authenticated ? me.user : null;
@@ -349,36 +350,26 @@
       renderApp();
     }
 
-    let brandTaps = [];
-    document.addEventListener('click', e => {
-      if (!e.target.closest('[data-brand-logo]')) { brandTaps = []; return; }
-      const now = Date.now();
-      brandTaps = brandTaps.filter(t => now - t <= 3000);
-      brandTaps.push(now);
-      if (brandTaps.length >= 5) {
-        brandTaps = [];
-        window.location.href = 'admin.html';
-      }
-    });
-
     function renderBrandBanner() {
       return `
-        <div data-brand-logo class="bg-white rounded-2xl px-4 py-2.5 shadow-sm border border-slate-100 text-center select-none" style="touch-action:manipulation;-webkit-tap-highlight-color:transparent">
+        <div class="bg-white rounded-2xl px-4 py-2.5 shadow-sm border border-slate-100 text-center select-none">
           <div class="text-lg sm:text-xl font-extrabold tracking-tight leading-tight">
             <span class="text-[#F5931E]">ود حميدة</span>
             <span class="text-[#163A70]"> للاسبيرات</span>
           </div>
-          <div class="text-[11px] font-bold text-slate-500">الكورية واليابانية الأصلية</div>
+          <div class="text-[11px] font-bold text-slate-500">الكورية واليابانية الأصلية والبديلة</div>
         </div>
       `;
     }
 
     function renderProductCard(p) {
       const isFav = state.favorites.includes(p.id);
+      const isAlt = p.partType === 'aftermarket';
       return `
         <article class="rounded-2xl bg-white border border-slate-200 overflow-hidden flex flex-col shadow-xs hover:shadow-md transition">
           <div class="relative aspect-square bg-slate-50 cursor-pointer overflow-hidden" data-detail="${p.id}">
             <img src="${esc(p.imageUrl)}" alt="${esc(p.name)}" loading="lazy" class="w-full h-full object-cover" />
+            <span class="absolute top-2 right-2 px-2 py-0.5 rounded-full text-[10px] font-extrabold shadow-xs ${isAlt ? 'bg-amber-500 text-white' : 'bg-emerald-600 text-white'}">${isAlt ? 'بديلة' : 'أصلية'}</span>
             <button type="button" data-fav="${p.id}" aria-label="المفضلة" class="absolute top-2 left-2 w-8 h-8 rounded-full bg-white/95 shadow-sm flex items-center justify-center cursor-pointer ${isFav ? 'text-rose-500' : 'text-slate-400'}">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="${isFav ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
             </button>
@@ -386,6 +377,7 @@
           <div class="p-3 flex-1 flex flex-col gap-1.5">
             <h3 data-detail="${p.id}" class="text-xs sm:text-sm font-extrabold text-[#163A70] line-clamp-2 cursor-pointer leading-snug">${esc(p.name)}</h3>
             <div class="text-[11px] font-mono text-slate-400">${esc(p.sku)}</div>
+            ${p.carBrands ? `<div class="text-[10px] font-bold text-slate-500 line-clamp-1">${esc(p.carBrands)}</div>` : ''}
             <div class="mt-auto pt-2 flex items-center justify-between gap-2">
               <span class="text-sm sm:text-base font-extrabold text-[#F5931E] tabular-nums">${esc(fmtPrice(p.priceSdg))}</span>
               <button type="button" data-add="${p.id}" ${p.stock === 0 ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-xl bg-[#163A70] hover:bg-[#0F2A54] disabled:opacity-40 text-white text-[11px] font-bold cursor-pointer">+ سلة</button>
@@ -400,9 +392,10 @@
       const q = state.searchQuery.trim().toLowerCase();
       const filtered = state.products.filter(p => {
         const mc = state.selectedCategory === 'all' || p.category === state.selectedCategory;
-        if (!mc) return false;
+        const mt = state.selectedPartType === 'all' || (p.partType || 'original') === state.selectedPartType;
+        if (!mc || !mt) return false;
         if (!q) return true;
-        return p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || (p.compatibility || '').toLowerCase().includes(q);
+        return p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || (p.compatibility || '').toLowerCase().includes(q) || (p.carBrands || '').toLowerCase().includes(q);
       });
 
       return `
@@ -476,9 +469,14 @@
 
             <!-- Latest Added Products -->
             <section class="space-y-3">
-              <div class="flex items-center justify-between">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
                 <h2 class="text-base font-extrabold text-[#163A70]">${state.selectedCategory === 'all' ? 'الأحدث إضافة' : 'القطع المختارة'}</h2>
-                ${state.selectedCategory !== 'all' || state.searchQuery ? `<button type="button" id="clear-filter-btn" class="text-xs font-bold text-[#F5931E] cursor-pointer">إظهار الكل</button>` : `<span class="text-xs text-slate-500 tabular-nums">${filtered.length} منتج</span>`}
+                <div class="flex items-center gap-1.5">
+                  ${[['all','الكل'],['original','أصلية'],['aftermarket','بديلة']].map(([k,lbl]) => `
+                    <button type="button" data-pt="${k}" class="px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer ${state.selectedPartType === k ? 'bg-[#163A70] text-white' : 'bg-white border border-slate-200 text-slate-600'}">${lbl}</button>
+                  `).join('')}
+                </div>
+                ${state.selectedCategory !== 'all' || state.selectedPartType !== 'all' || state.searchQuery ? `<button type="button" id="clear-filter-btn" class="text-xs font-bold text-[#F5931E] cursor-pointer">إظهار الكل</button>` : `<span class="text-xs text-slate-500 tabular-nums">${filtered.length} منتج</span>`}
               </div>
               ${state.loading ? `<div class="py-12 text-center text-sm text-slate-500">جاري تحميل المنتجات...</div>` : filtered.length === 0 ? `
                 <div class="rounded-2xl bg-white border border-slate-200 p-8 text-center text-xs text-slate-500">لا توجد قطع مطابقة لبحثك حالياً.</div>
@@ -559,9 +557,12 @@
       const f = state.vehicleFilter;
       const fuel = VEHICLE_CATALOG[f.brand]?.fuel || 'بنزين';
       const skuQ = f.plateOrSku.trim().toLowerCase();
+      const brandQ = (f.brand || '').trim().toLowerCase();
       const matched = state.products.filter(p => {
-        if (!skuQ) return true;
-        return p.sku.toLowerCase().includes(skuQ) || p.name.toLowerCase().includes(skuQ) || (p.compatibility || '').toLowerCase().includes(skuQ);
+        const hay = `${p.sku} ${p.name} ${p.compatibility || ''} ${p.carBrands || ''}`.toLowerCase();
+        if (skuQ) return hay.includes(skuQ);
+        if (brandQ && (p.carBrands || p.compatibility)) return hay.includes(brandQ);
+        return true;
       });
       const shown = matched.length > 0 ? matched : state.products;
 
@@ -770,8 +771,12 @@
         state.searchQuery = '';
         renderApp();
       }));
+      document.querySelectorAll('[data-pt]').forEach(btn => btn.addEventListener('click', () => {
+        state.selectedPartType = btn.dataset.pt;
+        renderApp();
+      }));
       const clr = document.getElementById('clear-filter-btn');
-      if (clr) clr.addEventListener('click', () => { state.selectedCategory = 'all'; state.searchQuery = ''; renderApp(); });
+      if (clr) clr.addEventListener('click', () => { state.selectedCategory = 'all'; state.selectedPartType = 'all'; state.searchQuery = ''; renderApp(); });
 
       document.querySelectorAll('[data-add]').forEach(btn => btn.addEventListener('click', () => addToCart(Number(btn.dataset.add), 1)));
       document.querySelectorAll('[data-fav]').forEach(btn => btn.addEventListener('click', e => { e.stopPropagation(); toggleFav(Number(btn.dataset.fav)); }));
