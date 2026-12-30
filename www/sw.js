@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wad-hameeda-public-v4';
+const CACHE_NAME = 'wad-hameeda-public-v5';
 const PUBLIC_ASSETS = [
   '/',
   '/index.html',
@@ -31,8 +31,8 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
-  // NEVER cache API responses or the protected admin route
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/admin')) return;
+  // NEVER cache API responses, health checks, or the protected admin route
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/admin') || url.pathname === '/health') return;
   event.respondWith(
     caches.match(event.request).then((cached) => cached || fetch(event.request).catch(() => cached))
   );

@@ -43,7 +43,16 @@
           <div class="space-y-1"><label class="font-bold">السعر (ج.س)</label><input id="pf-price" required type="number" min="1" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 tabular-nums" /></div>
           <div class="space-y-1"><label class="font-bold">المخزون</label><input id="pf-stock" required type="number" min="0" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 tabular-nums" /></div>
         </div>
-        <div class="space-y-1"><label class="font-bold">التوافق</label><input id="pf-compat" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200" /></div>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="space-y-1"><label class="font-bold">النوع (الأصالة)</label>
+            <select id="pf-parttype" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
+              <option value="original">أصلي</option>
+              <option value="aftermarket">بديل</option>
+            </select>
+          </div>
+          <div class="space-y-1"><label class="font-bold">رقم الشاسيه (VIN) اختياري</label><input id="pf-vin" dir="ltr" placeholder="KMHDN..." class="w-full px-3 py-2 text-right rounded-xl bg-slate-50 border border-slate-200 font-mono" /></div>
+        </div>
+        <div class="space-y-1"><label class="font-bold">التوافق</label><input id="pf-compat" placeholder="مثال: تويوتا كورولا 2018-2022" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200" /></div>
         <div class="flex gap-2 pt-2">
           <button type="submit" class="flex-1 py-2.5 rounded-xl bg-blue-600 text-white font-bold cursor-pointer">حفظ</button>
           <button type="button" id="pm-cancel" class="px-4 py-2.5 rounded-xl border border-slate-200 font-bold cursor-pointer">إلغاء</button>
@@ -87,7 +96,9 @@
       settings: {},
       logs: [],
       orderFilter: 'all',
-      authError: ''
+      authError: '',
+      authSuccess: '',
+      authMode: 'login' // login | forgot-password | forgot-username
     };
 
     function toast(msg) {
@@ -150,6 +161,72 @@
     function fmtSdg(n) { return `${Number(n || 0).toLocaleString('en-US')} ج.س`; }
 
     function renderLogin() {
+      let body = '';
+      if (state.authMode === 'login') {
+        body = `
+          <form id="admin-login-form" class="p-6 space-y-4 text-xs">
+            ${state.authError ? `<div class="rounded-xl bg-rose-50 border border-rose-200 text-rose-700 p-3 font-bold">${esc(state.authError)}</div>` : ''}
+            ${state.authSuccess ? `<div class="rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 p-3 font-bold">${esc(state.authSuccess)}</div>` : ''}
+            <div class="space-y-1">
+              <label class="font-bold text-slate-700">البريد الإلكتروني أو رقم الهاتف</label>
+              <input id="al-id" required type="text" dir="ltr" autocomplete="username" class="w-full px-3.5 py-2.5 text-right rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30 font-mono" />
+            </div>
+            <div class="space-y-1">
+              <label class="font-bold text-slate-700">كلمة المرور</label>
+              <input id="al-pass" required type="password" autocomplete="current-password" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30" />
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold cursor-pointer">تسجيل الدخول الآمن</button>
+            <div class="flex items-center justify-between pt-1 text-[11px] font-bold">
+              <button type="button" data-auth-mode="forgot-password" class="text-blue-700 hover:underline cursor-pointer">نسيت كلمة المرور؟</button>
+              <button type="button" data-auth-mode="forgot-username" class="text-blue-700 hover:underline cursor-pointer">نسيت اسم المستخدم؟</button>
+            </div>
+            <p class="text-[11px] text-slate-400 text-center">يتم تسجيل كل محاولة دخول واستعادة وحماية الحساب من التخمين (Brute Force).</p>
+          </form>
+        `;
+      } else if (state.authMode === 'forgot-password') {
+        body = `
+          <form id="admin-rec-pw-form" class="p-6 space-y-4 text-xs">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-extrabold text-slate-900">إعادة تعيين كلمة مرور الإدارة</h2>
+              <button type="button" data-auth-mode="login" class="text-blue-700 font-bold cursor-pointer">← رجوع</button>
+            </div>
+            <div class="rounded-xl bg-amber-50 border border-amber-200 text-amber-900 p-3 leading-relaxed">
+              يتطلب هذا المسار المحمي مفتاح الاستعادة <code class="font-mono font-bold">ADMIN_RECOVERY_KEY</code> المضبوط في متغيرات البيئة على الخادم. يُقفل المسار مؤقتاً بعد 5 محاولات فاشلة وتُسجّل جميع المحاولات.
+            </div>
+            ${state.authError ? `<div class="rounded-xl bg-rose-50 border border-rose-200 text-rose-700 p-3 font-bold">${esc(state.authError)}</div>` : ''}
+            ${state.authSuccess ? `<div class="rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 p-3 font-bold">${esc(state.authSuccess)}</div>` : ''}
+            <div class="space-y-1">
+              <label class="font-bold text-slate-700">مفتاح استعادة الإدارة (ADMIN_RECOVERY_KEY)</label>
+              <input id="ar-pw-key" required type="password" dir="ltr" autocomplete="off" class="w-full px-3.5 py-2.5 text-right rounded-xl bg-slate-50 border border-slate-200 font-mono" />
+            </div>
+            <div class="space-y-1">
+              <label class="font-bold text-slate-700">كلمة المرور الجديدة (10 أحرف على الأقل)</label>
+              <input id="ar-pw-new" required type="password" minlength="10" autocomplete="new-password" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200" />
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold cursor-pointer">تأكيد وإعادة تعيين كلمة المرور</button>
+          </form>
+        `;
+      } else {
+        body = `
+          <form id="admin-rec-user-form" class="p-6 space-y-4 text-xs">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-extrabold text-slate-900">استعادة اسم المستخدم الإداري</h2>
+              <button type="button" data-auth-mode="login" class="text-blue-700 font-bold cursor-pointer">← رجوع</button>
+            </div>
+            <div class="rounded-xl bg-amber-50 border border-amber-200 text-amber-900 p-3 leading-relaxed">
+              أدخل مفتاح الاستعادة <code class="font-mono font-bold">ADMIN_RECOVERY_KEY</code> من متغيرات البيئة لعرض معرّف حساب الإدارة المسجّل.
+            </div>
+            ${state.authError ? `<div class="rounded-xl bg-rose-50 border border-rose-200 text-rose-700 p-3 font-bold">${esc(state.authError)}</div>` : ''}
+            ${state.authSuccess ? `<div class="rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 p-3 font-bold leading-relaxed">${esc(state.authSuccess)}</div>` : ''}
+            <div class="space-y-1">
+              <label class="font-bold text-slate-700">مفتاح استعادة الإدارة (ADMIN_RECOVERY_KEY)</label>
+              <input id="ar-u-key" required type="password" dir="ltr" autocomplete="off" class="w-full px-3.5 py-2.5 text-right rounded-xl bg-slate-50 border border-slate-200 font-mono" />
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold cursor-pointer">استرجاع معرّف الإدارة</button>
+          </form>
+        `;
+      }
+
       return `
         <div class="flex-1 flex items-center justify-center p-4">
           <div class="w-full max-w-md rounded-3xl bg-white border border-slate-200 shadow-2xl overflow-hidden">
@@ -160,19 +237,7 @@
               <h1 class="text-lg font-extrabold">بوابة إدارة ود حميدة</h1>
               <p class="text-xs text-slate-300">تسجيل دخول محمي للمشرفين المصرح لهم فقط</p>
             </div>
-            <form id="admin-login-form" class="p-6 space-y-4 text-xs">
-              ${state.authError ? `<div class="rounded-xl bg-rose-50 border border-rose-200 text-rose-700 p-3 font-bold">${esc(state.authError)}</div>` : ''}
-              <div class="space-y-1">
-                <label class="font-bold text-slate-700">البريد الإلكتروني أو رقم الهاتف</label>
-                <input id="al-id" required type="text" dir="ltr" autocomplete="username" class="w-full px-3.5 py-2.5 text-right rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30 font-mono" />
-              </div>
-              <div class="space-y-1">
-                <label class="font-bold text-slate-700">كلمة المرور</label>
-                <input id="al-pass" required type="password" autocomplete="current-password" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30" />
-              </div>
-              <button type="submit" class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold cursor-pointer">تسجيل الدخول الآمن</button>
-              <p class="text-[11px] text-slate-400 text-center">يتم تسجيل كل محاولة دخول وحماية الحساب من التخمين (Brute Force).</p>
-            </form>
+            ${body}
           </div>
         </div>
       `;
@@ -254,7 +319,7 @@
                 <tbody class="divide-y divide-slate-100">
                   ${state.products.map(p => `
                     <tr>
-                      <td class="p-3 flex items-center gap-2.5"><img src="${esc(p.imageUrl)}" class="w-10 h-10 rounded-lg object-cover bg-slate-100" /><div><div class="font-bold">${esc(p.name)}</div><div class="text-[11px] font-mono text-slate-400">${esc(p.sku)}</div></div></td>
+                      <td class="p-3 flex items-center gap-2.5"><img src="${esc(p.imageUrl)}" class="w-10 h-10 rounded-lg object-cover bg-slate-100" /><div><div class="font-bold flex items-center gap-1.5">${esc(p.name)} <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold ${p.partType === 'aftermarket' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}">${p.partType === 'aftermarket' ? 'بديل' : 'أصلي'}</span></div><div class="text-[11px] font-mono text-slate-400">${esc(p.sku)}${p.vin ? ` • VIN: ${esc(p.vin)}` : ''}</div></div></td>
                       <td class="p-3">${esc(CAT_AR[p.category] || p.category)}</td>
                       <td class="p-3 font-extrabold tabular-nums">${esc(fmtSdg(p.priceSdg))}</td>
                       <td class="p-3 font-bold tabular-nums ${p.stock <= 5 ? 'text-amber-600' : 'text-emerald-700'}">${p.stock}</td>
@@ -297,7 +362,9 @@
               <div><label class="font-bold block mb-1">اسم الحساب في بنكك</label><input id="s-bname" value="${esc(s.bankak_account_name)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200" /></div>
               <div><label class="font-bold block mb-1">رقم حساب بنكك</label><input id="s-bnum" dir="ltr" value="${esc(s.bankak_account_number)}" class="w-full px-3 py-2 text-right rounded-xl bg-slate-50 border border-slate-200 font-mono" /></div>
               <div><label class="font-bold block mb-1">اسم المتجر</label><input id="s-name" value="${esc(s.store_name)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200" /></div>
-              <div><label class="font-bold block mb-1">الهاتف</label><input id="s-phone" dir="ltr" value="${esc(s.store_phone)}" class="w-full px-3 py-2 text-right rounded-xl bg-slate-50 border border-slate-200 font-mono" /></div>
+              <div><label class="font-bold block mb-1">رقم الهاتف للاتصال</label><input id="s-phone" dir="ltr" placeholder="09xxxxxxxx" value="${esc(s.store_phone)}" class="w-full px-3 py-2 text-right rounded-xl bg-slate-50 border border-slate-200 font-mono" /></div>
+              <div><label class="font-bold block mb-1">رقم واتساب (إن اختلف عن الهاتف)</label><input id="s-wa" dir="ltr" placeholder="09xxxxxxxx" value="${esc(s.whatsapp_phone || '')}" class="w-full px-3 py-2 text-right rounded-xl bg-slate-50 border border-slate-200 font-mono" /></div>
+              <div><label class="font-bold block mb-1">أوقات العمل</label><input id="s-hours" value="${esc(s.working_hours || '')}" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200" /></div>
               <div><label class="font-bold block mb-1">سعر الدولار (ج.س)</label><input id="s-rate" type="number" value="${esc(s.usd_rate)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200" /></div>
               <div><label class="font-bold block mb-1">رسوم التوصيل</label><input id="s-ship" type="number" value="${esc(s.shipping_fee)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200" /></div>
               <div><label class="font-bold block mb-1">حد التوصيل المجاني</label><input id="s-free" type="number" value="${esc(s.free_shipping_threshold)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200" /></div>
@@ -334,10 +401,59 @@
     }
 
     function bind() {
+      document.querySelectorAll('[data-auth-mode]').forEach(btn => btn.addEventListener('click', () => {
+        state.authMode = btn.dataset.authMode;
+        state.authError = '';
+        state.authSuccess = '';
+        render();
+      }));
+
+      const arPw = document.getElementById('admin-rec-pw-form');
+      if (arPw) arPw.addEventListener('submit', async e => {
+        e.preventDefault();
+        state.authError = '';
+        state.authSuccess = '';
+        try {
+          const data = await api('/api/auth/admin/recovery/reset-password', {
+            method: 'POST',
+            body: {
+              recoveryKey: document.getElementById('ar-pw-key').value.trim(),
+              newPassword: document.getElementById('ar-pw-new').value
+            }
+          });
+          state.authSuccess = data.message || 'تم إعادة تعيين كلمة المرور بنجاح.';
+          state.authMode = 'login';
+          render();
+        } catch (err) {
+          state.authError = err.message;
+          render();
+        }
+      });
+
+      const arUser = document.getElementById('admin-rec-user-form');
+      if (arUser) arUser.addEventListener('submit', async e => {
+        e.preventDefault();
+        state.authError = '';
+        state.authSuccess = '';
+        try {
+          const data = await api('/api/auth/admin/recovery/username', {
+            method: 'POST',
+            body: { recoveryKey: document.getElementById('ar-u-key').value.trim() }
+          });
+          const a = data.admin || {};
+          state.authSuccess = `اسم المدير: ${a.fullName || '-'} • رقم الدخول: ${a.phone || '-'}${a.email ? ` • البريد: ${a.email}` : ''}`;
+          render();
+        } catch (err) {
+          state.authError = err.message;
+          render();
+        }
+      });
+
       const lf = document.getElementById('admin-login-form');
       if (lf) lf.addEventListener('submit', async e => {
         e.preventDefault();
         state.authError = '';
+        state.authSuccess = '';
         try {
           const data = await api('/api/auth/admin/login', {
             method: 'POST',
@@ -428,6 +544,8 @@
               bankak_account_number: document.getElementById('s-bnum').value.trim(),
               store_name: document.getElementById('s-name').value.trim(),
               store_phone: document.getElementById('s-phone').value.trim(),
+              whatsapp_phone: document.getElementById('s-wa').value.trim(),
+              working_hours: document.getElementById('s-hours').value.trim(),
               usd_rate: document.getElementById('s-rate').value,
               shipping_fee: document.getElementById('s-ship').value,
               free_shipping_threshold: document.getElementById('s-free').value
@@ -447,6 +565,8 @@
       document.getElementById('pf-sku').value = p ? p.sku : '';
       document.getElementById('pf-price').value = p ? p.priceSdg : 50000;
       document.getElementById('pf-stock').value = p ? p.stock : 10;
+      document.getElementById('pf-parttype').value = p?.partType === 'aftermarket' ? 'aftermarket' : 'original';
+      document.getElementById('pf-vin').value = p ? (p.vin || '') : '';
       document.getElementById('pf-compat').value = p ? p.compatibility : '';
       document.getElementById('prod-modal').classList.remove('hidden');
     }
@@ -460,6 +580,8 @@
         sku: document.getElementById('pf-sku').value.trim(),
         priceSdg: Number(document.getElementById('pf-price').value),
         stock: Number(document.getElementById('pf-stock').value),
+        partType: document.getElementById('pf-parttype').value,
+        vin: document.getElementById('pf-vin').value.trim(),
         compatibility: document.getElementById('pf-compat').value.trim()
       };
       try {
